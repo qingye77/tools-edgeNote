@@ -10,7 +10,7 @@
     {
       "code": "edge-note",
       "description": "打开本地便签",
-      "cmds": ["便签", "边缘便签", "notes", "bq", "MyEdgeNote_77"]
+      "cmds": ["便签", "边缘便签", "notes", "bq", "edgeNote"]
     }
   ]
 }

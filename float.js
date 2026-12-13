@@ -38,7 +38,7 @@
     if (!note) { root.textContent = '找不到这张便签'; return; }
     shell.style.setProperty('--edge-color', safeColor(note.color));
     updateEdgeTab();
-    root.innerHTML = `<article class="note" style="--color:${safeColor(note.color)};--opacity:${Math.min(1, Math.max(.35, Number(note.opacity) || .9))}">
+    root.innerHTML = `<article class="note ${sourceMode ? 'source-only' : ''}" style="--color:${safeColor(note.color)};--opacity:${Math.min(1, Math.max(.35, Number(note.opacity) || .9))}">
       <header class="top"><span>悬浮便签 · 自动保存</span><div class="top-actions">
         <button class="btn dock-arrow" data-edge="left" data-tip="收起到屏幕左侧" aria-label="收起到屏幕左侧">${leftSvg}<span class="button-tip">收起到屏幕左侧</span></button>
         <button class="btn dock-arrow" data-edge="right" data-tip="收起到屏幕右侧" aria-label="收起到屏幕右侧">${rightSvg}<span class="button-tip">收起到屏幕右侧</span></button>
@@ -53,7 +53,7 @@
         <button data-command="quote" title="引用">❞</button><button data-command="ul" title="无序列表">•≡</button>
         <button data-command="ol" title="有序列表">1≡</button><button data-command="tasklist" title="任务列表">☑</button><button data-command="code" title="行内代码">&lt;/&gt;</button>
         <button data-command="codeblock" title="代码块">▤</button><button data-command="link" title="链接">↗</button>
-        <button type="button" id="modeToggle" class="mode-toggle" title="切换源码模式">源码</button>
+        <button type="button" id="modeToggle" class="mode-toggle" title="${sourceMode ? '切换实时渲染模式' : '切换源码模式'}">${sourceMode ? '实时' : '源码'}</button>
       </div>
       <div class="md-editor" id="editor" contenteditable="${!note.locked}" role="textbox" aria-multiline="true" aria-label="便签内容" data-placeholder="输入内容，支持 Markdown 格式…"></div>
       <textarea class="md-source" id="sourceEditor" aria-label="Markdown 源码" placeholder="输入 Markdown 源码…" ${note.locked ? 'readonly' : ''} hidden></textarea>
@@ -67,6 +67,12 @@
     const sourceEditor = root.querySelector('#sourceEditor');
     const modeToggle = root.querySelector('#modeToggle');
     editor.innerHTML = renderMarkdown(note.text || '');
+    sourceEditor.value = note.text || '';
+    if (sourceMode) {
+      editor.hidden = true;
+      sourceEditor.hidden = false;
+      root.querySelectorAll('.md-toolbar [data-command]').forEach(button => { button.hidden = true; });
+    }
     title.addEventListener('input', () => { note.title = title.value; save(); });
     editor.addEventListener('input', event => syncEditor(editor, event));
     editor.addEventListener('compositionend', event => syncEditor(editor, event));
@@ -90,7 +96,6 @@
       } else insertTextAtSelection('  ');
       syncEditor(editor, event);
     });
-    sourceEditor.value = note.text || '';
     sourceEditor.addEventListener('input', () => { note.text = sourceEditor.value; save(); });
     modeToggle.addEventListener('mousedown', event => event.preventDefault());
     modeToggle.addEventListener('click', () => {
@@ -99,7 +104,7 @@
         editor.innerHTML = renderMarkdown(note.text);
         sourceEditor.hidden = true;
         editor.hidden = false;
-        root.querySelectorAll('[data-command]').forEach(button => { button.hidden = false; });
+        root.querySelectorAll('.md-toolbar [data-command]').forEach(button => { button.hidden = false; });
         modeToggle.textContent = '源码';
         modeToggle.title = '切换源码模式';
         sourceMode = false;
@@ -108,7 +113,7 @@
         sourceEditor.value = note.text;
         editor.hidden = true;
         sourceEditor.hidden = false;
-        root.querySelectorAll('[data-command]').forEach(button => { button.hidden = true; });
+        root.querySelectorAll('.md-toolbar [data-command]').forEach(button => { button.hidden = true; });
         modeToggle.textContent = '实时';
         modeToggle.title = '切换实时渲染模式';
         sourceMode = true;
@@ -116,7 +121,10 @@
       save();
       (sourceMode ? sourceEditor : editor).focus();
     });
-    root.querySelectorAll('[data-command]').forEach(button => { button.addEventListener('mousedown', event => event.preventDefault()); button.addEventListener('click', () => applyMarkdownCommand(editor, button.dataset.command)); });
+    root.querySelectorAll('.md-toolbar [data-command]').forEach(button => {
+      button.addEventListener('mousedown', event => event.preventDefault());
+      button.addEventListener('click', () => applyMarkdownCommand(editor, button.dataset.command));
+    });
     root.querySelector('#lock').onclick = () => { note.locked = !note.locked; save(); render(); };
     root.querySelector('#pin').onclick = () => { note.alwaysOnTop = !note.alwaysOnTop; save(); window.edgeNoteBridge?.control({ id, action: 'always-on-top', enabled: note.alwaysOnTop }); render(); };
     root.querySelector('#close').onclick = () => window.edgeNoteBridge?.control({ id, action: 'return-home' });
@@ -139,12 +147,18 @@
       selection.removeAllRanges();
       selection.addRange(savedRange);
     }
-    const commands = { bold: ['bold'], italic: ['italic'], strike: ['strikeThrough'], ul: ['insertUnorderedList'], ol: ['insertOrderedList'], heading: ['formatBlock', 'h2'], quote: ['formatBlock', 'blockquote'], codeblock: ['formatBlock', 'pre'] };
+    const commands = { ul: ['insertUnorderedList'], ol: ['insertOrderedList'], heading: ['formatBlock', 'h2'], quote: ['formatBlock', 'blockquote'], codeblock: ['formatBlock', 'pre'] };
     if (['bold', 'italic', 'strike', 'code'].includes(command)) toggleInlineFormat(editor, command);
     else if (command === 'tasklist') toggleTaskList(editor);
-    else if (command === 'link') { const url = prompt('输入链接地址（https://）'); if (url && /^https?:\/\//i.test(url)) document.execCommand('createLink', false, url); }
-    else if (commands[command]) { const [name, value] = commands[command]; if (value) document.execCommand(name, false, value); else document.execCommand(name); }
-    note.text = htmlToMarkdown(editor); save();
+    else if (command === 'link') {
+      const url = prompt('输入链接地址（https://）');
+      if (url && /^https?:\/\//i.test(url)) document.execCommand('createLink', false, url);
+    } else if (commands[command]) {
+      const [name, value] = commands[command];
+      if (value) document.execCommand(name, false, value);
+      else document.execCommand(name);
+    }
+    syncEditor(editor, { isComposing: false });
   }
 
   function toggleTaskList(editor) {
@@ -280,8 +294,9 @@
     const caretOffset = caret.toString().length;
     const lineStart = text.lastIndexOf('\n', Math.max(0, caretOffset - 1)) + 1;
     const prefix = text.slice(lineStart, caretOffset);
-    const marker = prefix.match(/^(#{1,3}|[-+*]|>|1\.|[-+*] \[[ xX]\]) ([\s\S]*)$/);
+    const marker = prefix.match(/^(#{1,6}|[-+*] \[[ xX]\]|[-+*]|>|1\.) ([\s\S]*)$/);
     if (!marker) return false;
+    if (!marker[2] && text.length <= prefix.length) return false;
 
     const markerLength = marker[1].length + 1;
     const markerRange = rangeForTextOffsets(block, lineStart, lineStart + markerLength);
@@ -294,7 +309,7 @@
       selection.addRange(newCaret);
     }
     let replacement;
-    if (/^#{1,3}$/.test(marker[1])) replacement = document.createElement(`h${marker[1].length}`);
+    if (/^#{1,6}$/.test(marker[1])) replacement = document.createElement(`h${marker[1].length}`);
     else if (marker[1] === '>') replacement = document.createElement('blockquote');
     else if (/^[-+*] \[[ xX]\]$/.test(marker[1])) {
       replacement = document.createElement('ul');
@@ -341,7 +356,7 @@
     beforeCaret.selectNodeContents(block);
     try { beforeCaret.setEnd(selection.anchorNode, selection.anchorOffset); } catch { return false; }
     const prefix = beforeCaret.toString().replace(/\u00a0/g, ' ');
-    if (!/^(#{1,3}|[-+*]|>|1\.|[-+*] \[[ xX]\])$/.test(prefix)) return false;
+    if (!/^(#{1,6}|[-+*]|>|1\.|[-+*] \[[ xX]\])$/.test(prefix)) return false;
     const space = document.createTextNode(' ');
     const insertion = selection.getRangeAt(0);
     insertion.insertNode(space);
@@ -349,7 +364,10 @@
     insertion.collapse(true);
     selection.removeAllRanges();
     selection.addRange(insertion);
-    convertBlockShortcut(editor);
+    // Keep an empty marker as editable text so the caret remains in the same line.
+    // It becomes a formatted block as soon as the user enters its first character.
+    const blockText = block.textContent.replace(/\u00a0/g, ' ');
+    if (blockText.length > prefix.length + 1) convertBlockShortcut(editor);
     note.text = htmlToMarkdown(editor);
     save();
     return true;
@@ -498,18 +516,33 @@
     const closeLists = depth => { while (listStack.length > depth) { const kind = listStack.pop(); out += `</li></${kind}>`; } };
     const flush = () => { if (paragraph.length) { out += `<p>${inline(paragraph.join('\n')).replace(/\n/g, '<br>')}</p>`; paragraph = []; } closeLists(0); };
     let inCode = false, code = [];
-    for (const line of lines) {
+    for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+      const line = lines[lineIndex];
       if (/^```/.test(line)) { if (!inCode) { flush(); inCode = true; code = []; } else { out += `<pre><code>${esc(code.join('\n'))}</code></pre>`; inCode = false; } continue; }
       if (inCode) { code.push(line); continue; }
-      if (/^\s*([-*+])\s+\[([ xX])\]\s*(.*)$/.test(line)) { flush(); const task = line.match(/^\s*([-*+])\s+\[([ xX])\]\s*(.*)$/); out += `<ul class="task-list"><li><input type="checkbox" ${task[2].toLowerCase() === 'x' ? 'checked' : ''}> ${inline(task[3])}</li></ul>`; continue; }
+      if (line.includes('|') && /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[lineIndex + 1] || '')) {
+        flush();
+        const cells = row => row.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(cell => cell.replace(/\\\|/g, '|').trim());
+        const header = cells(line);
+        out += `<table><thead><tr>${header.map(cell => `<th>${inline(cell)}</th>`).join('')}</tr></thead><tbody>`;
+        lineIndex += 2;
+        while (lineIndex < lines.length && lines[lineIndex].includes('|') && lines[lineIndex].trim()) {
+          out += `<tr>${cells(lines[lineIndex]).map(cell => `<td>${inline(cell)}</td>`).join('')}</tr>`;
+          lineIndex++;
+        }
+        out += '</tbody></table>';
+        lineIndex--;
+        continue;
+      }
+      if (/^\s*([-*+])\s+\[([ xX])\]\s*(.*)$/.test(line)) { flush(); const task = line.match(/^\s*([-*+])\s+\[([ xX])\]\s*(.*)$/); out += `<ul class="task-list"><li><input type="checkbox" contenteditable="false" ${task[2].toLowerCase() === 'x' ? 'checked' : ''}> ${inline(task[3])}</li></ul>`; continue; }
       if (/^\s*---+\s*$/.test(line)) { flush(); out += '<hr>'; continue; }
-      const heading = line.match(/^(#{1,3})\s+(.+)$/), quote = line.match(/^>\s?(.*)$/), listItem = line.match(/^(\s*)([-*+]|\d+\.)\s+(.+)$/);
+      const heading = line.match(/^(#{1,6})\s+(.+)$/), quote = line.match(/^>\s?(.*)$/), listItem = line.match(/^(\s*)([-*+]|\d+[.)])\s+(.+)$/);
       if (!line.trim()) { flush(); continue; }
       if (heading) { flush(); const level = heading[1].length; out += `<h${level}>${inline(heading[2])}</h${level}>`; }
       else if (quote) { flush(); out += `<blockquote>${inline(quote[1])}</blockquote>`; }
       else if (listItem) {
         if (paragraph.length) { out += `<p>${inline(paragraph.join('\n')).replace(/\n/g, '<br>')}</p>`; paragraph = []; }
-        const depth = Math.floor(listItem[1].length / 2), kind = listItem[2] === '1.' ? 'ol' : 'ul';
+        const depth = Math.floor(listItem[1].length / 2), kind = /^\d/.test(listItem[2]) ? 'ol' : 'ul';
         if (!listStack.length) { out += `<${kind}><li>`; listStack.push(kind); }
         else {
           closeLists(depth + 1);
@@ -548,7 +581,7 @@
       if (tag === 'code' && node.parentElement?.tagName.toLowerCase() !== 'pre') return `\`${content}\``;
       if (tag === 'pre') return `\`\`\`\n${node.textContent}\n\`\`\``;
       if (tag === 'a') { const href = node.getAttribute('href') || ''; return /^https?:\/\//i.test(href) ? `[${content}](${href})` : content; }
-      if (/^h[1-3]$/.test(tag)) return `${'#'.repeat(Number(tag[1]))} ${content}\n\n`;
+      if (/^h[1-6]$/.test(tag)) return `${'#'.repeat(Number(tag[1]))} ${content}\n\n`;
       if (tag === 'blockquote') return content.split('\n').filter(Boolean).map(line => `> ${line}`).join('\n') + '\n\n';
       if (tag === 'ul' || tag === 'ol') return serializeList(node);
       if (tag === 'li') return content;
