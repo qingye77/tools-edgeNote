@@ -1,0 +1,16 @@
+{
+  "main": "index.html",
+  "logo": "logo.png",
+  "preload": "preload.js",
+  "pluginSetting": {
+    "single": true,
+    "height": 640
+  },
+  "features": [
+    {
+      "code": "edge-note",
+      "description": "打开本地便签",
+      "cmds": ["便签", "边缘便签", "notes", "bq", "MyEdgeNote_77"]
+    }
+  ]
+}

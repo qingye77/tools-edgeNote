@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f4ee">
+  <title>边缘便签</title><link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="library" id="library">
+    <header class="library-header">
+      <div class="brand"><span class="brand-icon">✳</span><div><strong>我的便签</strong><small>随手记下，随时打开</small></div></div>
+      <button class="primary-button" id="addNote"><span>＋</span> 新建便签</button>
+    </header>
+    <div class="library-tools">
+      <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="search" type="search" placeholder="搜索标题或内容…"><kbd>⌘ K</kbd></label>
+      <div class="tool-actions"><span id="noteCount">0 张便签</span><label class="scale-control" title="调整所有便签卡片大小"><span>卡片</span><input id="cardScale" type="range" min="110" max="220" step="5" aria-label="卡片大小"><output id="cardScaleValue"></output></label><select class="subtle-select" id="viewMode" aria-label="便签展示方式"><option value="time">按时间</option><option value="category">按分类</option></select><button type="button" class="subtle-button" id="addCategory">新增分类</button><button type="button" class="subtle-button" id="exportNotes">导出</button><button type="button" class="subtle-button" id="importButton">导入</button><input id="importFile" type="file" accept="application/json" hidden></div>
+    </div>
+    <section class="note-grid" id="noteGrid" aria-label="便签列表"></section>
+    <div class="empty-state" id="emptyState" hidden><div class="empty-icon">✳</div><strong>还没有便签</strong><span>点击“新建便签”开始记录</span></div>
+    <footer class="library-footer"><span class="save-status" id="saveStatus"><i></i> 保存在本机</span><span>点击卡片打开悬浮便签</span></footer>
+  </main>
+  <div class="editor-backdrop" id="editorBackdrop" hidden>
+    <section class="editor-dialog" id="editorDialog" role="dialog" aria-modal="true" aria-label="编辑便签"></section>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="action-backdrop" id="actionBackdrop" hidden>
+    <section class="action-dialog" role="dialog" aria-modal="true" aria-labelledby="actionTitle">
+      <h2 id="actionTitle"></h2><p id="actionMessage"></p>
+      <input id="actionInput" type="text" maxlength="40" hidden>
+      <select id="actionSelect" hidden></select>
+      <div class="action-buttons"><button type="button" class="subtle-button" id="actionCancel">取消</button><button type="button" class="primary-button" id="actionConfirm">确定</button></div>
+    </section>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+.build/
+.xcodes-cache/
+.DS_Store
